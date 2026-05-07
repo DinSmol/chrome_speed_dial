@@ -13,6 +13,32 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
+
+  /* Tile sizing — overridden per body[data-tile-size]. Defaults to medium. */
+  --tile-min-width: 120px;
+  --tile-padding-y: 20px;
+  --tile-padding-x: 12px;
+  --tile-icon-size: 40px;
+  --tile-title-size: 13px;
+  --grid-gap: 16px;
+}
+
+body[data-tile-size="small"] {
+  --tile-min-width: 92px;
+  --tile-padding-y: 14px;
+  --tile-padding-x: 10px;
+  --tile-icon-size: 28px;
+  --tile-title-size: 12px;
+  --grid-gap: 12px;
+}
+
+body[data-tile-size="large"] {
+  --tile-min-width: 160px;
+  --tile-padding-y: 26px;
+  --tile-padding-x: 14px;
+  --tile-icon-size: 56px;
+  --tile-title-size: 14px;
+  --grid-gap: 20px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -55,8 +81,8 @@ body {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min-width), 1fr));
+  gap: var(--grid-gap);
 }
 
 .empty-state {
@@ -78,7 +104,7 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 20px 12px;
+  padding: var(--tile-padding-y) var(--tile-padding-x);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -88,7 +114,8 @@ body {
   transition:
     transform 120ms ease,
     background-color 120ms ease,
-    box-shadow 120ms ease;
+    box-shadow 120ms ease,
+    padding 200ms ease;
 }
 
 .tile__link:hover {
@@ -102,21 +129,25 @@ body {
 }
 
 .tile__icon {
-  width: 40px;
-  height: 40px;
+  width: var(--tile-icon-size);
+  height: var(--tile-icon-size);
   border-radius: var(--radius-sm);
   background: var(--bg);
   object-fit: contain;
+  transition:
+    width 200ms ease,
+    height 200ms ease;
 }
 
 .tile__title {
-  font-size: 13px;
+  font-size: var(--tile-title-size);
   font-weight: 500;
   text-align: center;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: font-size 200ms ease;
 }
 
 .tile__remove {
@@ -171,6 +202,57 @@ body {
 
 .tile--drop-after::after {
   right: -10px;
+}
+
+/* --- Toolbar --- */
+
+.toolbar {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 1;
+}
+
+.segmented {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.segmented__button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.segmented__button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.segmented__button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.segmented__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* --- Add button --- */

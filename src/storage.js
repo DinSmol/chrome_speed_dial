@@ -1,10 +1,16 @@
-// Persistence layer for tiles, backed by chrome.storage.sync.
-// A single key holds the entire array; sync quotas are generous enough
-// for the MVP (8 KB per item, 100 KB total).
+// Persistence layer backed by chrome.storage.sync. Tiles and user
+// settings live under separate keys so each can be loaded and updated
+// independently. Sync quotas (8 KB per item, 100 KB total) are well
+// above the MVP's needs.
 
 const TILES_KEY = "tiles";
+const SETTINGS_KEY = "settings";
 
 /** @typedef {{ id: string, url: string, title: string }} Tile */
+/** @typedef {{ tileSize: "small" | "medium" | "large" }} Settings */
+
+/** @type {Settings} */
+const DEFAULT_SETTINGS = { tileSize: "medium" };
 
 /** @returns {Promise<Tile[]>} */
 export async function getTiles() {
@@ -40,5 +46,28 @@ export function onTilesChanged(callback) {
     if (area !== "sync" || !changes[TILES_KEY]) return;
     const next = changes[TILES_KEY].newValue;
     callback(Array.isArray(next) ? next : []);
+  });
+}
+
+/** @returns {Promise<Settings>} */
+export async function getSettings() {
+  const result = await chrome.storage.sync.get(SETTINGS_KEY);
+  return { ...DEFAULT_SETTINGS, ...(result[SETTINGS_KEY] ?? {}) };
+}
+
+/** @param {Partial<Settings>} partial */
+export async function updateSettings(partial) {
+  const current = await getSettings();
+  await chrome.storage.sync.set({
+    [SETTINGS_KEY]: { ...current, ...partial },
+  });
+}
+
+/** @param {(settings: Settings) => void} callback */
+export function onSettingsChanged(callback) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "sync" || !changes[SETTINGS_KEY]) return;
+    const next = changes[SETTINGS_KEY].newValue ?? {};
+    callback({ ...DEFAULT_SETTINGS, ...next });
   });
 }

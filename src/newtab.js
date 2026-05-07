@@ -4,10 +4,14 @@ import {
   removeTile,
   saveTiles,
   onTilesChanged,
+  getSettings,
+  updateSettings,
+  onSettingsChanged,
 } from "./storage.js";
 import { enableDragAndDrop } from "./dnd.js";
 
 const FAVICON_SIZE = 64;
+const TILE_SIZES = ["small", "medium", "large"];
 
 let currentTiles = [];
 
@@ -20,6 +24,8 @@ const form = document.getElementById("add-form");
 const urlInput = document.getElementById("url-input");
 const titleInput = document.getElementById("title-input");
 const cancelButton = document.getElementById("cancel-add");
+const sizeControl = document.getElementById("size-control");
+const sizeButtons = sizeControl.querySelectorAll(".segmented__button");
 
 /**
  * Normalize user input into an absolute URL. Prepends https:// when the
@@ -137,9 +143,27 @@ enableDragAndDrop(grid, {
   onReorder: (tiles) => saveTiles(tiles),
 });
 
-// Re-render when storage changes from any source (e.g. another tab).
+/** @param {string} size */
+function applyTileSize(size) {
+  const next = TILE_SIZES.includes(size) ? size : "medium";
+  document.body.dataset.tileSize = next;
+  for (const btn of sizeButtons) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.size === next));
+  }
+}
+
+for (const btn of sizeButtons) {
+  btn.addEventListener("click", () => {
+    updateSettings({ tileSize: btn.dataset.size });
+  });
+}
+
+// Re-render / re-apply when storage changes from any source (e.g. another tab).
 onTilesChanged(renderTiles);
+onSettingsChanged((settings) => applyTileSize(settings.tileSize));
 
 (async () => {
-  renderTiles(await getTiles());
+  const [tiles, settings] = await Promise.all([getTiles(), getSettings()]);
+  applyTileSize(settings.tileSize);
+  renderTiles(tiles);
 })();
