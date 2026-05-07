@@ -46,6 +46,16 @@
           L
         </button>
       </div>
+
+      <button
+        id="open-settings"
+        type="button"
+        class="icon-button"
+        aria-label="Open settings"
+        title="Settings"
+      >
+        ⚙
+      </button>
     </div>
 
     <button
@@ -141,6 +151,75 @@
             class="button button--primary"
           >
             Add
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog
+      id="settings-dialog"
+      class="dialog"
+      aria-labelledby="settings-title"
+    >
+      <form id="settings-form" class="dialog__form" novalidate>
+        <h2 id="settings-title" class="dialog__title">Settings</h2>
+
+        <fieldset class="field">
+          <legend class="field__label">Theme</legend>
+          <div
+            id="theme-control"
+            class="segmented"
+            role="group"
+            aria-label="Theme"
+          >
+            <button
+              type="button"
+              class="segmented__button"
+              data-theme="auto"
+            >
+              Auto
+            </button>
+            <button
+              type="button"
+              class="segmented__button"
+              data-theme="light"
+            >
+              Light
+            </button>
+            <button
+              type="button"
+              class="segmented__button"
+              data-theme="dark"
+            >
+              Dark
+            </button>
+          </div>
+        </fieldset>
+
+        <label class="field">
+          <span class="field__label">
+            Background image URL
+            <span class="field__hint">(optional)</span>
+          </span>
+          <input
+            id="bg-input"
+            type="text"
+            placeholder="https://example.com/photo.jpg"
+            autocomplete="off"
+            spellcheck="false"
+            autocapitalize="off"
+          />
+        </label>
+
+        <div class="dialog__actions">
+          <button type="button" id="cancel-settings" class="button">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="button button--primary"
+          >
+            Save
           </button>
         </div>
       </form>

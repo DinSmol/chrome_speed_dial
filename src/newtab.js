@@ -13,10 +13,15 @@ import { enableDragAndDrop } from "./dnd.js";
 
 const FAVICON_SIZE = 64;
 const TILE_SIZES = ["small", "medium", "large"];
+const THEMES = ["auto", "light", "dark"];
 
 let currentTiles = [];
+/** @type {import("./storage.js").Settings | null} */
+let currentSettings = null;
 /** @type {string | null} — id of the tile currently being edited, or null when adding. */
 let editingTileId = null;
+/** @type {string} — theme staged in the open settings dialog. */
+let draftTheme = "auto";
 
 const grid = document.getElementById("tile-grid");
 const tileTemplate = document.getElementById("tile-template");
@@ -31,6 +36,14 @@ const titleInput = document.getElementById("title-input");
 const cancelButton = document.getElementById("cancel-add");
 const sizeControl = document.getElementById("size-control");
 const sizeButtons = sizeControl.querySelectorAll(".segmented__button");
+
+const settingsDialog = document.getElementById("settings-dialog");
+const settingsForm = document.getElementById("settings-form");
+const openSettingsButton = document.getElementById("open-settings");
+const cancelSettingsButton = document.getElementById("cancel-settings");
+const themeControl = document.getElementById("theme-control");
+const themeButtons = themeControl.querySelectorAll(".segmented__button");
+const bgInput = document.getElementById("bg-input");
 
 /**
  * Normalize user input into an absolute URL. Prepends https:// when the
@@ -180,18 +193,79 @@ function applyTileSize(size) {
   }
 }
 
+/** @param {string} theme */
+function applyTheme(theme) {
+  const next = THEMES.includes(theme) ? theme : "auto";
+  document.documentElement.dataset.theme = next;
+}
+
+/** @param {string} url */
+function applyBackground(url) {
+  const valid = url ? normalizeUrl(url) : null;
+  if (!valid) {
+    document.body.style.removeProperty("--bg-image");
+    return;
+  }
+  // Escape characters that would terminate the CSS url() string.
+  const safe = valid.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  document.body.style.setProperty("--bg-image", `url("${safe}")`);
+}
+
+/** @param {import("./storage.js").Settings} settings */
+function applySettings(settings) {
+  currentSettings = settings;
+  applyTileSize(settings.tileSize);
+  applyTheme(settings.theme);
+  applyBackground(settings.backgroundUrl);
+}
+
+/** @param {string} theme */
+function selectThemeButton(theme) {
+  draftTheme = THEMES.includes(theme) ? theme : "auto";
+  for (const btn of themeButtons) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.theme === draftTheme));
+  }
+}
+
+function openSettingsDialog() {
+  if (!currentSettings) return;
+  selectThemeButton(currentSettings.theme);
+  bgInput.value = currentSettings.backgroundUrl;
+  settingsDialog.showModal();
+}
+
+function closeSettingsDialog() {
+  settingsDialog.close();
+}
+
 for (const btn of sizeButtons) {
   btn.addEventListener("click", () => {
     updateSettings({ tileSize: btn.dataset.size });
   });
 }
 
+for (const btn of themeButtons) {
+  btn.addEventListener("click", () => selectThemeButton(btn.dataset.theme));
+}
+
+openSettingsButton.addEventListener("click", openSettingsDialog);
+cancelSettingsButton.addEventListener("click", () => closeSettingsDialog());
+
+settingsForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await updateSettings({
+    theme: draftTheme,
+    backgroundUrl: bgInput.value.trim(),
+  });
+  closeSettingsDialog();
+});
+
 // Re-render / re-apply when storage changes from any source (e.g. another tab).
 onTilesChanged(renderTiles);
-onSettingsChanged((settings) => applyTileSize(settings.tileSize));
+onSettingsChanged(applySettings);
 
 (async () => {
   const [tiles, settings] = await Promise.all([getTiles(), getSettings()]);
-  applyTileSize(settings.tileSize);
+  applySettings(settings);
   renderTiles(tiles);
 })();

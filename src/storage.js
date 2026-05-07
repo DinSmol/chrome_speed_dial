@@ -7,10 +7,20 @@ const TILES_KEY = "tiles";
 const SETTINGS_KEY = "settings";
 
 /** @typedef {{ id: string, url: string, title: string }} Tile */
-/** @typedef {{ tileSize: "small" | "medium" | "large" }} Settings */
+/**
+ * @typedef {{
+ *   tileSize: "small" | "medium" | "large",
+ *   theme: "auto" | "light" | "dark",
+ *   backgroundUrl: string,
+ * }} Settings
+ */
 
 /** @type {Settings} */
-const DEFAULT_SETTINGS = { tileSize: "medium" };
+const DEFAULT_SETTINGS = {
+  tileSize: "medium",
+  theme: "auto",
+  backgroundUrl: "",
+};
 
 /** @returns {Promise<Tile[]>} */
 export async function getTiles() {
