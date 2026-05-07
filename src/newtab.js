@@ -98,14 +98,18 @@ function normalizeUrl(input) {
   }
 }
 
-/** @param {string} url */
-function faviconUrl(url) {
-  const { hostname } = new URL(url);
-  const params = new URLSearchParams({
-    domain: hostname,
-    sz: String(FAVICON_SIZE),
-  });
-  return `https://www.google.com/s2/favicons?${params}`;
+/**
+ * Resolve a favicon via Chrome's own cache (the same cache the bookmark
+ * bar uses), exposed by the "favicon" manifest permission. For sites the
+ * user has visited this returns the real icon; for unvisited sites Chrome
+ * returns its default globe.
+ * @param {string} pageUrl
+ */
+function faviconUrl(pageUrl) {
+  const url = new URL(chrome.runtime.getURL("/_favicon/"));
+  url.searchParams.set("pageUrl", pageUrl);
+  url.searchParams.set("size", String(FAVICON_SIZE));
+  return url.toString();
 }
 
 /** @param {string} url */
