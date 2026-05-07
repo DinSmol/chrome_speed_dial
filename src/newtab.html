@@ -8,8 +8,37 @@
   </head>
   <body>
     <main class="page">
+      <nav id="tab-bar" class="tabs" aria-label="Pages">
+        <button
+          id="add-page"
+          type="button"
+          class="tabs__add"
+          aria-label="Add page"
+          title="Add page"
+        >
+          +
+        </button>
+      </nav>
       <div id="tile-grid" class="grid" role="list" aria-label="Favorite sites"></div>
     </main>
+
+    <template id="tab-template">
+      <div class="tab" role="tab">
+        <button
+          type="button"
+          class="tab__name"
+          title="Click to switch, double-click to rename"
+        ></button>
+        <button
+          type="button"
+          class="tab__remove"
+          aria-label="Remove page"
+          title="Remove page"
+        >
+          ×
+        </button>
+      </div>
+    </template>
 
     <div class="toolbar">
       <div
@@ -241,6 +270,33 @@
             class="button button--primary"
           >
             Save
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="page-dialog" class="dialog" aria-labelledby="page-dialog-title">
+      <form id="page-form" class="dialog__form" novalidate>
+        <h2 id="page-dialog-title" class="dialog__title">New page</h2>
+        <label class="field">
+          <span class="field__label">Name</span>
+          <input
+            id="page-name-input"
+            type="text"
+            required
+            maxlength="40"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
+        <div class="dialog__actions">
+          <button type="button" id="cancel-page" class="button">Cancel</button>
+          <button
+            type="submit"
+            id="submit-page"
+            class="button button--primary"
+          >
+            Add
           </button>
         </div>
       </form>

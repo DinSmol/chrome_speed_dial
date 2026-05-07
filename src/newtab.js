@@ -1,10 +1,13 @@
 import {
-  getTiles,
+  getPages,
+  onPagesChanged,
+  addPage,
+  removePage,
+  renamePage,
   addTile,
   removeTile,
   updateTile,
-  saveTiles,
-  onTilesChanged,
+  setPageTiles,
   getSettings,
   updateSettings,
   onSettingsChanged,
@@ -15,18 +18,31 @@ import { listFolders, readFolderUrls } from "./bookmarks.js";
 const FAVICON_SIZE = 64;
 const TILE_SIZES = ["small", "medium", "large"];
 const THEMES = ["auto", "light", "dark"];
+// Active page is intentionally per-browser, not synced — each device may
+// prefer to land on a different page when opening a new tab.
+const ACTIVE_PAGE_STORAGE_KEY = "speedDial.activePageId";
 
-let currentTiles = [];
+/** @type {import("./storage.js").Page[]} */
+let currentPages = [];
+let activePageId = "";
 /** @type {import("./storage.js").Settings | null} */
 let currentSettings = null;
 /** @type {string | null} — id of the tile currently being edited, or null when adding. */
 let editingTileId = null;
 /** @type {string} — theme staged in the open settings dialog. */
 let draftTheme = "auto";
+/** @type {"add" | "rename"} */
+let pageDialogMode = "add";
+let renamingPageId = "";
 
 const grid = document.getElementById("tile-grid");
 const tileTemplate = document.getElementById("tile-template");
 const emptyTemplate = document.getElementById("empty-template");
+
+const tabBar = document.getElementById("tab-bar");
+const tabTemplate = document.getElementById("tab-template");
+const addPageButton = document.getElementById("add-page");
+
 const addButton = document.getElementById("add-tile");
 const dialog = document.getElementById("add-dialog");
 const dialogTitle = document.getElementById("dialog-title");
@@ -35,6 +51,7 @@ const form = document.getElementById("add-form");
 const urlInput = document.getElementById("url-input");
 const titleInput = document.getElementById("title-input");
 const cancelButton = document.getElementById("cancel-add");
+
 const sizeControl = document.getElementById("size-control");
 const sizeButtons = sizeControl.querySelectorAll(".segmented__button");
 
@@ -50,6 +67,15 @@ const importDialog = document.getElementById("import-dialog");
 const openImportButton = document.getElementById("open-import");
 const cancelImportButton = document.getElementById("cancel-import");
 const bookmarkList = document.getElementById("bookmark-list");
+
+const pageDialog = document.getElementById("page-dialog");
+const pageForm = document.getElementById("page-form");
+const pageDialogTitle = document.getElementById("page-dialog-title");
+const submitPageButton = document.getElementById("submit-page");
+const cancelPageButton = document.getElementById("cancel-page");
+const pageNameInput = document.getElementById("page-name-input");
+
+/* ------------------------- Helpers ------------------------- */
 
 /**
  * Normalize user input into an absolute URL. Prepends https:// when the
@@ -94,7 +120,115 @@ function generateId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** @param {{ id: string, url: string, title: string }} tile */
+function getActivePage() {
+  return (
+    currentPages.find((page) => page.id === activePageId) ?? currentPages[0]
+  );
+}
+
+/** @param {string} id */
+function persistActivePageId(id) {
+  try {
+    localStorage.setItem(ACTIVE_PAGE_STORAGE_KEY, id);
+  } catch {
+    // localStorage can be unavailable in some contexts; in-memory is fine.
+  }
+}
+
+function readPersistedActivePageId() {
+  try {
+    return localStorage.getItem(ACTIVE_PAGE_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/* ------------------------- Tab rendering ------------------------- */
+
+/** @param {import("./storage.js").Page[]} pages */
+function renderTabs(pages) {
+  // Strip every tab; the persistent + button is kept and re-attached.
+  for (const child of [...tabBar.children]) {
+    if (child !== addPageButton) child.remove();
+  }
+  const fragment = document.createDocumentFragment();
+  for (const page of pages) {
+    const node = tabTemplate.content.firstElementChild.cloneNode(true);
+    const nameButton = node.querySelector(".tab__name");
+    const removeTabButton = node.querySelector(".tab__remove");
+
+    const isActive = page.id === activePageId;
+    node.classList.toggle("tab--active", isActive);
+    node.setAttribute("aria-selected", String(isActive));
+    nameButton.textContent = page.name;
+    removeTabButton.disabled = pages.length <= 1;
+    removeTabButton.setAttribute("aria-label", `Remove ${page.name}`);
+
+    nameButton.addEventListener("click", () => switchPage(page.id));
+    nameButton.addEventListener("dblclick", () => openPageDialog(page));
+    removeTabButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      handleRemovePage(page.id);
+    });
+
+    fragment.append(node);
+  }
+  tabBar.insertBefore(fragment, addPageButton);
+}
+
+/* ------------------------- Page CRUD ------------------------- */
+
+/** @param {string} pageId */
+function switchPage(pageId) {
+  if (pageId === activePageId) return;
+  if (!currentPages.find((page) => page.id === pageId)) return;
+  activePageId = pageId;
+  persistActivePageId(pageId);
+  renderAll();
+}
+
+/** @param {{ id: string, name: string } | null} [page] */
+function openPageDialog(page = null) {
+  pageDialogMode = page ? "rename" : "add";
+  renamingPageId = page?.id ?? "";
+  pageNameInput.setCustomValidity("");
+  pageNameInput.value = page?.name ?? "";
+  pageDialogTitle.textContent = page ? "Rename page" : "New page";
+  submitPageButton.textContent = page ? "Save" : "Add";
+  pageDialog.showModal();
+  pageNameInput.focus();
+  pageNameInput.select();
+}
+
+function closePageDialog() {
+  pageDialog.close();
+}
+
+/** @param {string} pageId */
+async function handleRemovePage(pageId) {
+  const page = currentPages.find((p) => p.id === pageId);
+  if (!page || currentPages.length <= 1) return;
+  const tileCount = page.tiles.length;
+  const confirmation =
+    tileCount > 0
+      ? `Remove "${page.name}" and its ${tileCount} tile${
+          tileCount === 1 ? "" : "s"
+        }?`
+      : `Remove "${page.name}"?`;
+  if (!confirm(confirmation)) return;
+  if (activePageId === pageId) {
+    const fallback = currentPages.find((p) => p.id !== pageId);
+    if (fallback) {
+      activePageId = fallback.id;
+      persistActivePageId(fallback.id);
+    }
+  }
+  await removePage(pageId);
+}
+
+/* ------------------------- Tile rendering ------------------------- */
+
+/** @param {import("./storage.js").Tile} tile */
 function createTileElement(tile) {
   const node = tileTemplate.content.firstElementChild.cloneNode(true);
   const link = node.querySelector(".tile__link");
@@ -102,7 +236,7 @@ function createTileElement(tile) {
   const title = node.querySelector(".tile__title");
   const actions = node.querySelector(".tile__actions");
   const editButton = actions.querySelector('[data-action="edit"]');
-  const removeButton = actions.querySelector('[data-action="remove"]');
+  const removeTileButton = actions.querySelector('[data-action="remove"]');
 
   node.dataset.tileId = tile.id;
   link.href = tile.url;
@@ -110,7 +244,7 @@ function createTileElement(tile) {
   icon.src = faviconUrl(tile.url);
   title.textContent = tile.title;
   editButton.setAttribute("aria-label", `Edit ${tile.title}`);
-  removeButton.setAttribute("aria-label", `Remove ${tile.title}`);
+  removeTileButton.setAttribute("aria-label", `Remove ${tile.title}`);
 
   actions.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-action]");
@@ -118,15 +252,15 @@ function createTileElement(tile) {
     event.preventDefault();
     event.stopPropagation();
     if (button.dataset.action === "edit") openDialog(tile);
-    else if (button.dataset.action === "remove") await removeTile(tile.id);
+    else if (button.dataset.action === "remove")
+      await removeTile(activePageId, tile.id);
   });
 
   return node;
 }
 
-/** @param {{ id: string, url: string, title: string }[]} tiles */
+/** @param {import("./storage.js").Tile[]} tiles */
 function renderTiles(tiles) {
-  currentTiles = tiles;
   grid.replaceChildren();
   if (tiles.length === 0) {
     grid.append(emptyTemplate.content.cloneNode(true));
@@ -137,7 +271,15 @@ function renderTiles(tiles) {
   grid.append(fragment);
 }
 
-/** @param {{ id: string, url: string, title: string } | null} [tile] */
+function renderAll() {
+  renderTabs(currentPages);
+  const active = getActivePage();
+  renderTiles(active ? active.tiles : []);
+}
+
+/* ------------------------- Tile dialog (add / edit) ------------------------- */
+
+/** @param {import("./storage.js").Tile | null} [tile] */
 function openDialog(tile = null) {
   editingTileId = tile?.id ?? null;
   form.reset();
@@ -162,7 +304,6 @@ function closeDialog() {
 }
 
 addButton.addEventListener("click", () => openDialog());
-
 cancelButton.addEventListener("click", () => closeDialog());
 
 // Reset custom validity as the user types so the message clears on retry.
@@ -178,17 +319,51 @@ form.addEventListener("submit", async (event) => {
   }
   const title = titleInput.value.trim() || defaultTitle(url);
   if (editingTileId) {
-    await updateTile(editingTileId, { url, title });
+    await updateTile(activePageId, editingTileId, { url, title });
   } else {
-    await addTile({ id: generateId(), url, title });
+    await addTile(activePageId, { id: generateId(), url, title });
   }
   closeDialog();
 });
 
-enableDragAndDrop(grid, {
-  getTiles: () => currentTiles,
-  onReorder: (tiles) => saveTiles(tiles),
+/* ------------------------- Page dialog wiring ------------------------- */
+
+addPageButton.addEventListener("click", () => openPageDialog());
+cancelPageButton.addEventListener("click", () => closePageDialog());
+
+pageNameInput.addEventListener("input", () =>
+  pageNameInput.setCustomValidity(""),
+);
+
+pageForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = pageNameInput.value.trim();
+  if (!name) {
+    pageNameInput.setCustomValidity("Please enter a name.");
+    pageNameInput.reportValidity();
+    return;
+  }
+  if (pageDialogMode === "rename") {
+    if (renamingPageId) await renamePage(renamingPageId, name);
+  } else {
+    const created = await addPage(name);
+    activePageId = created.id;
+    persistActivePageId(created.id);
+    // onPagesChanged may have fired before we updated activePageId above,
+    // in which case it rendered with a stale active id — re-render now.
+    renderAll();
+  }
+  closePageDialog();
 });
+
+/* ------------------------- Drag and drop ------------------------- */
+
+enableDragAndDrop(grid, {
+  getTiles: () => getActivePage()?.tiles ?? [],
+  onReorder: (tiles) => setPageTiles(activePageId, tiles),
+});
+
+/* ------------------------- Settings ------------------------- */
 
 /** @param {string} size */
 function applyTileSize(size) {
@@ -266,6 +441,8 @@ settingsForm.addEventListener("submit", async (event) => {
   closeSettingsDialog();
 });
 
+/* ------------------------- Bookmark import ------------------------- */
+
 async function openImportDialog() {
   bookmarkList.replaceChildren();
   importDialog.showModal();
@@ -315,20 +492,37 @@ async function importFromFolder(folderId) {
     url,
     title: title || defaultTitle(url),
   }));
-  const existing = await getTiles();
-  await saveTiles([...existing, ...newTiles]);
+  const active = getActivePage();
+  if (!active) return;
+  await setPageTiles(active.id, [...active.tiles, ...newTiles]);
   closeImportDialog();
 }
 
 openImportButton.addEventListener("click", openImportDialog);
 cancelImportButton.addEventListener("click", () => closeImportDialog());
 
-// Re-render / re-apply when storage changes from any source (e.g. another tab).
-onTilesChanged(renderTiles);
+/* ------------------------- Storage subscriptions ------------------------- */
+
+onPagesChanged((pages) => {
+  currentPages = pages;
+  if (pages.length === 0) {
+    activePageId = "";
+  } else if (!pages.find((p) => p.id === activePageId)) {
+    activePageId = pages[0].id;
+    persistActivePageId(activePageId);
+  }
+  renderAll();
+});
+
 onSettingsChanged(applySettings);
 
+/* ------------------------- Init ------------------------- */
+
 (async () => {
-  const [tiles, settings] = await Promise.all([getTiles(), getSettings()]);
+  const [pages, settings] = await Promise.all([getPages(), getSettings()]);
+  currentPages = pages;
+  const persisted = readPersistedActivePageId();
+  activePageId = pages.find((p) => p.id === persisted)?.id ?? pages[0].id;
   applySettings(settings);
-  renderTiles(tiles);
+  renderAll();
 })();

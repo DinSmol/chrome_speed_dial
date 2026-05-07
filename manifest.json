@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Speed Dial",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Replace the New Tab page with a customizable grid of favorite sites.",
   "minimum_chrome_version": "102",
   "chrome_url_overrides": {
