@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Speed Dial",
+  "version": "0.1.0",
+  "description": "Replace the New Tab page with a customizable grid of favorite sites.",
+  "minimum_chrome_version": "102",
+  "chrome_url_overrides": {
+    "newtab": "src/newtab.html"
+  },
+  "permissions": ["storage"],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}

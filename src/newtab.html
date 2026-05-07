@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>New Tab</title>
+    <link rel="stylesheet" href="newtab.css" />
+  </head>
+  <body>
+    <main class="page">
+      <div id="tile-grid" class="grid" role="list" aria-label="Favorite sites"></div>
+    </main>
+
+    <button
+      id="add-tile"
+      type="button"
+      class="add-button"
+      aria-label="Add tile"
+      title="Add tile"
+    >
+      +
+    </button>
+
+    <template id="tile-template">
+      <div class="tile" role="listitem">
+        <a class="tile__link" href="#" rel="noopener">
+          <img
+            class="tile__icon"
+            src=""
+            alt=""
+            referrerpolicy="no-referrer"
+            loading="lazy"
+          />
+          <span class="tile__title"></span>
+        </a>
+        <button type="button" class="tile__remove" aria-label="Remove tile">
+          ×
+        </button>
+      </div>
+    </template>
+
+    <template id="empty-template">
+      <p class="empty-state">No tiles yet. Click + to add your first one.</p>
+    </template>
+
+    <dialog id="add-dialog" class="dialog" aria-labelledby="dialog-title">
+      <form id="add-form" class="dialog__form" novalidate>
+        <h2 id="dialog-title" class="dialog__title">Add a tile</h2>
+
+        <label class="field">
+          <span class="field__label">URL</span>
+          <input
+            id="url-input"
+            type="text"
+            required
+            placeholder="https://example.com"
+            autocomplete="off"
+            spellcheck="false"
+            autocapitalize="off"
+          />
+        </label>
+
+        <label class="field">
+          <span class="field__label">
+            Title <span class="field__hint">(optional)</span>
+          </span>
+          <input id="title-input" type="text" autocomplete="off" />
+        </label>
+
+        <div class="dialog__actions">
+          <button type="button" id="cancel-add" class="button">Cancel</button>
+          <button type="submit" class="button button--primary">Add</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="newtab.js"></script>
+  </body>
+</html>
