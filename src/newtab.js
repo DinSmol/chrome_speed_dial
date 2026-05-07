@@ -10,6 +10,7 @@ import {
   onSettingsChanged,
 } from "./storage.js";
 import { enableDragAndDrop } from "./dnd.js";
+import { listFolders, readFolderUrls } from "./bookmarks.js";
 
 const FAVICON_SIZE = 64;
 const TILE_SIZES = ["small", "medium", "large"];
@@ -44,6 +45,11 @@ const cancelSettingsButton = document.getElementById("cancel-settings");
 const themeControl = document.getElementById("theme-control");
 const themeButtons = themeControl.querySelectorAll(".segmented__button");
 const bgInput = document.getElementById("bg-input");
+
+const importDialog = document.getElementById("import-dialog");
+const openImportButton = document.getElementById("open-import");
+const cancelImportButton = document.getElementById("cancel-import");
+const bookmarkList = document.getElementById("bookmark-list");
 
 /**
  * Normalize user input into an absolute URL. Prepends https:// when the
@@ -259,6 +265,63 @@ settingsForm.addEventListener("submit", async (event) => {
   });
   closeSettingsDialog();
 });
+
+async function openImportDialog() {
+  bookmarkList.replaceChildren();
+  importDialog.showModal();
+  const folders = await listFolders();
+  const usable = folders.filter(({ urlCount }) => urlCount > 0);
+
+  if (usable.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "bookmark-list__empty";
+    empty.textContent = "No bookmarks found.";
+    bookmarkList.append(empty);
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (const { node, depth, urlCount } of usable) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "bookmark-folder";
+    button.style.setProperty("--depth", String(depth));
+    button.setAttribute("role", "listitem");
+
+    const label = document.createElement("span");
+    label.textContent = node.title || "Untitled folder";
+
+    const count = document.createElement("span");
+    count.className = "bookmark-folder__count";
+    count.textContent = `${urlCount}`;
+
+    button.append(label, count);
+    button.addEventListener("click", () => importFromFolder(node.id));
+    fragment.append(button);
+  }
+  bookmarkList.append(fragment);
+}
+
+function closeImportDialog() {
+  importDialog.close();
+}
+
+/** @param {string} folderId */
+async function importFromFolder(folderId) {
+  const items = await readFolderUrls(folderId);
+  if (items.length === 0) return;
+  const newTiles = items.map(({ url, title }) => ({
+    id: generateId(),
+    url,
+    title: title || defaultTitle(url),
+  }));
+  const existing = await getTiles();
+  await saveTiles([...existing, ...newTiles]);
+  closeImportDialog();
+}
+
+openImportButton.addEventListener("click", openImportDialog);
+cancelImportButton.addEventListener("click", () => closeImportDialog());
 
 // Re-render / re-apply when storage changes from any source (e.g. another tab).
 onTilesChanged(renderTiles);

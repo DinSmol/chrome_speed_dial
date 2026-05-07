@@ -48,6 +48,27 @@
       </div>
 
       <button
+        id="open-import"
+        type="button"
+        class="icon-button"
+        aria-label="Import bookmarks"
+        title="Import bookmarks"
+      >
+        <svg
+          viewBox="0 0 16 16"
+          width="13"
+          height="13"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            fill="currentColor"
+            d="M3.5 1h9a.5.5 0 0 1 .5.5V15l-5-3-5 3V1.5a.5.5 0 0 1 .5-.5z"
+          />
+        </svg>
+      </button>
+
+      <button
         id="open-settings"
         type="button"
         class="icon-button"
@@ -223,6 +244,26 @@
           </button>
         </div>
       </form>
+    </dialog>
+
+    <dialog
+      id="import-dialog"
+      class="dialog"
+      aria-labelledby="import-title"
+    >
+      <div class="dialog__form">
+        <h2 id="import-title" class="dialog__title">Import bookmarks</h2>
+        <p class="dialog__description">
+          Pick a folder to append its bookmarks as tiles. Subfolders are
+          not imported.
+        </p>
+        <div id="bookmark-list" class="bookmark-list" role="list"></div>
+        <div class="dialog__actions">
+          <button type="button" id="cancel-import" class="button">
+            Close
+          </button>
+        </div>
+      </div>
     </dialog>
 
     <script type="module" src="newtab.js"></script>
