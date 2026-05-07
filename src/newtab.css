@@ -147,6 +147,32 @@ body {
   outline-offset: 2px;
 }
 
+/* --- Drag and drop --- */
+
+.tile--dragging .tile__link {
+  opacity: 0.4;
+}
+
+.tile--drop-before::before,
+.tile--drop-after::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  background: var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.tile--drop-before::before {
+  left: -10px;
+}
+
+.tile--drop-after::after {
+  right: -10px;
+}
+
 /* --- Add button --- */
 
 .add-button {

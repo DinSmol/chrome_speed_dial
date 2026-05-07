@@ -2,10 +2,14 @@ import {
   getTiles,
   addTile,
   removeTile,
+  saveTiles,
   onTilesChanged,
 } from "./storage.js";
+import { enableDragAndDrop } from "./dnd.js";
 
 const FAVICON_SIZE = 64;
+
+let currentTiles = [];
 
 const grid = document.getElementById("tile-grid");
 const tileTemplate = document.getElementById("tile-template");
@@ -68,6 +72,7 @@ function createTileElement(tile) {
   const title = node.querySelector(".tile__title");
   const remove = node.querySelector(".tile__remove");
 
+  node.dataset.tileId = tile.id;
   link.href = tile.url;
   link.setAttribute("aria-label", tile.title);
   icon.src = faviconUrl(tile.url);
@@ -85,6 +90,7 @@ function createTileElement(tile) {
 
 /** @param {{ id: string, url: string, title: string }[]} tiles */
 function renderTiles(tiles) {
+  currentTiles = tiles;
   grid.replaceChildren();
   if (tiles.length === 0) {
     grid.append(emptyTemplate.content.cloneNode(true));
@@ -124,6 +130,11 @@ form.addEventListener("submit", async (event) => {
   const title = titleInput.value.trim() || defaultTitle(url);
   await addTile({ id: generateId(), url, title });
   closeDialog();
+});
+
+enableDragAndDrop(grid, {
+  getTiles: () => currentTiles,
+  onReorder: (tiles) => saveTiles(tiles),
 });
 
 // Re-render when storage changes from any source (e.g. another tab).
