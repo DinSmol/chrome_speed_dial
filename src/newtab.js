@@ -2,6 +2,7 @@ import {
   getTiles,
   addTile,
   removeTile,
+  updateTile,
   saveTiles,
   onTilesChanged,
   getSettings,
@@ -14,12 +15,16 @@ const FAVICON_SIZE = 64;
 const TILE_SIZES = ["small", "medium", "large"];
 
 let currentTiles = [];
+/** @type {string | null} — id of the tile currently being edited, or null when adding. */
+let editingTileId = null;
 
 const grid = document.getElementById("tile-grid");
 const tileTemplate = document.getElementById("tile-template");
 const emptyTemplate = document.getElementById("empty-template");
 const addButton = document.getElementById("add-tile");
 const dialog = document.getElementById("add-dialog");
+const dialogTitle = document.getElementById("dialog-title");
+const submitButton = document.getElementById("submit-add");
 const form = document.getElementById("add-form");
 const urlInput = document.getElementById("url-input");
 const titleInput = document.getElementById("title-input");
@@ -76,19 +81,25 @@ function createTileElement(tile) {
   const link = node.querySelector(".tile__link");
   const icon = node.querySelector(".tile__icon");
   const title = node.querySelector(".tile__title");
-  const remove = node.querySelector(".tile__remove");
+  const actions = node.querySelector(".tile__actions");
+  const editButton = actions.querySelector('[data-action="edit"]');
+  const removeButton = actions.querySelector('[data-action="remove"]');
 
   node.dataset.tileId = tile.id;
   link.href = tile.url;
   link.setAttribute("aria-label", tile.title);
   icon.src = faviconUrl(tile.url);
   title.textContent = tile.title;
-  remove.setAttribute("aria-label", `Remove ${tile.title}`);
+  editButton.setAttribute("aria-label", `Edit ${tile.title}`);
+  removeButton.setAttribute("aria-label", `Remove ${tile.title}`);
 
-  remove.addEventListener("click", async (event) => {
+  actions.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
     event.preventDefault();
     event.stopPropagation();
-    await removeTile(tile.id);
+    if (button.dataset.action === "edit") openDialog(tile);
+    else if (button.dataset.action === "remove") await removeTile(tile.id);
   });
 
   return node;
@@ -107,18 +118,31 @@ function renderTiles(tiles) {
   grid.append(fragment);
 }
 
-function openDialog() {
+/** @param {{ id: string, url: string, title: string } | null} [tile] */
+function openDialog(tile = null) {
+  editingTileId = tile?.id ?? null;
   form.reset();
   urlInput.setCustomValidity("");
+  if (tile) {
+    dialogTitle.textContent = "Edit tile";
+    submitButton.textContent = "Save";
+    urlInput.value = tile.url;
+    titleInput.value = tile.title;
+  } else {
+    dialogTitle.textContent = "Add a tile";
+    submitButton.textContent = "Add";
+  }
   dialog.showModal();
   urlInput.focus();
+  urlInput.select();
 }
 
 function closeDialog() {
   dialog.close();
+  editingTileId = null;
 }
 
-addButton.addEventListener("click", openDialog);
+addButton.addEventListener("click", () => openDialog());
 
 cancelButton.addEventListener("click", () => closeDialog());
 
@@ -134,7 +158,11 @@ form.addEventListener("submit", async (event) => {
     return;
   }
   const title = titleInput.value.trim() || defaultTitle(url);
-  await addTile({ id: generateId(), url, title });
+  if (editingTileId) {
+    await updateTile(editingTileId, { url, title });
+  } else {
+    await addTile({ id: generateId(), url, title });
+  }
   closeDialog();
 });
 

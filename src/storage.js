@@ -38,6 +38,17 @@ export async function removeTile(id) {
 }
 
 /**
+ * @param {string} id
+ * @param {Partial<Omit<Tile, "id">>} patch
+ */
+export async function updateTile(id, patch) {
+  const tiles = await getTiles();
+  await saveTiles(
+    tiles.map((tile) => (tile.id === id ? { ...tile, ...patch } : tile)),
+  );
+}
+
+/**
  * Subscribe to external tile mutations (e.g. another tab editing the list).
  * @param {(tiles: Tile[]) => void} callback
  */
